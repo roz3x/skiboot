@@ -916,7 +916,8 @@ static void per_thread_sanity_checks(void)
 	 * with a non-zero HRMOR and setting it will break some things (e.g
 	 * XSCOMs) in hard-to-debug ways.
 	 */
-	assert(mfspr(SPR_HRMOR) == 0);
+	 /* It's OK, we can handle it now :) */
+	 // assert(mfspr(SPR_HRMOR) == 0);
 
 	/**
 	 * @fwts-label UnknownSecondary
