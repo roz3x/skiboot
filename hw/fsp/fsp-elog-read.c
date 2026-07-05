@@ -270,6 +270,14 @@ static int64_t fsp_opal_elog_info(__be64 *opal_elog_id,
 {
 	struct fsp_log_entry *log_data;
 
+	opal_elog_id = opal_ptr_transform(opal_elog_id);
+	opal_elog_size = opal_ptr_transform(opal_elog_size);
+	elog_type = opal_ptr_transform(elog_type);
+
+	if (!opal_addr_valid(opal_elog_id) || !opal_addr_valid(opal_elog_size) ||
+		!opal_addr_valid(elog_type))
+		return OPAL_PARAMETER;
+
 	/* Copy type of the error log */
 	*elog_type = cpu_to_be64(ELOG_TYPE_PEL);
 
@@ -311,6 +319,11 @@ static int64_t fsp_opal_elog_read(void *buffer, uint64_t opal_elog_size,
 {
 	int size = opal_elog_size;
 	struct fsp_log_entry *log_data;
+
+	buffer = opal_ptr_transform(buffer);
+
+	if (!opal_addr_valid(buffer))
+		return OPAL_PARAMETER;
 
 	/* Check if any OPAL log needs to be reported to the PowerNV */
 	if (opal_elog_read(buffer, opal_elog_size, opal_elog_id))

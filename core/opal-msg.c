@@ -85,6 +85,7 @@ static int64_t opal_get_msg(uint64_t *buffer, uint64_t size)
 	if (size < sizeof(struct opal_msg) || !buffer)
 		return OPAL_PARAMETER;
 
+	buffer = opal_ptr_transform(buffer);
 	if (!opal_addr_valid(buffer))
 		return OPAL_PARAMETER;
 
@@ -138,6 +139,7 @@ static int64_t opal_check_completion(uint64_t *buffer, uint64_t size,
 	int rc = OPAL_BUSY;
 	void *data = NULL;
 
+	buffer = opal_ptr_transform(buffer);
 	if (!opal_addr_valid(buffer))
 		return OPAL_PARAMETER;
 

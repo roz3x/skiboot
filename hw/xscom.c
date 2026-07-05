@@ -731,6 +731,11 @@ static int64_t opal_xscom_read(uint32_t partid, uint64_t pcb_addr, __be64 *__val
 	uint64_t val;
 	int64_t rc;
 
+	__val = opal_ptr_transform(__val);
+
+	if (!opal_addr_valid(__val))
+		return OPAL_PARAMETER;
+
 	rc = xscom_read(partid, pcb_addr, &val);
 	*__val = cpu_to_be64(val);
 

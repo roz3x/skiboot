@@ -359,6 +359,9 @@ static int64_t dummy_console_write(int64_t term_number, __be64 *length,
 	if (term_number != 0)
 		return OPAL_PARAMETER;
 
+	length = opal_ptr_transform(length);
+	buffer = opal_ptr_transform((void *)buffer);
+
 	if (!opal_addr_valid(length) || !opal_addr_valid(buffer))
 		return OPAL_PARAMETER;
 
@@ -373,6 +376,8 @@ static int64_t dummy_console_write_buffer_space(int64_t term_number,
 {
 	if (term_number != 0)
 		return OPAL_PARAMETER;
+
+	length = opal_ptr_transform(length);
 
 	if (!opal_addr_valid(length))
 		return OPAL_PARAMETER;
@@ -390,6 +395,9 @@ static int64_t dummy_console_read(int64_t term_number, __be64 *length,
 
 	if (term_number != 0)
 		return OPAL_PARAMETER;
+
+	length = opal_ptr_transform(length);
+	buffer = opal_ptr_transform(buffer);
 
 	if (!opal_addr_valid(length) || !opal_addr_valid(buffer))
 		return OPAL_PARAMETER;

@@ -627,6 +627,8 @@ err:
 static int64_t opal_flash_read(uint64_t id, uint64_t offset, uint64_t buf,
 		uint64_t size, uint64_t token)
 {
+	buf = (uint64_t)opal_ptr_transform((void *)buf);
+
 	if (!opal_addr_valid((void *)buf))
 		return OPAL_PARAMETER;
 
@@ -636,6 +638,8 @@ static int64_t opal_flash_read(uint64_t id, uint64_t offset, uint64_t buf,
 static int64_t opal_flash_write(uint64_t id, uint64_t offset, uint64_t buf,
 		uint64_t size, uint64_t token)
 {
+	buf = (uint64_t)opal_ptr_transform((void *)buf);
+
 	if (!opal_addr_valid((void *)buf))
 		return OPAL_PARAMETER;
 

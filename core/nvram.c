@@ -22,31 +22,39 @@ static bool nvram_valid; /* is the nvram format ok? */
 
 static int64_t opal_read_nvram(uint64_t buffer, uint64_t size, uint64_t offset)
 {
+	void *buf_ptr;
+
 	if (!nvram_ready)
 		return OPAL_HARDWARE;
 
-	if (!opal_addr_valid((void *)buffer))
+	buf_ptr = opal_ptr_transform((void *)buffer);
+
+	if (!opal_addr_valid(buf_ptr))
 		return OPAL_PARAMETER;
 
 	if (offset >= nvram_size || (offset + size) > nvram_size)
 		return OPAL_PARAMETER;
 
-	memcpy((void *)buffer, nvram_image + offset, size);
+	memcpy(buf_ptr, nvram_image + offset, size);
 	return OPAL_SUCCESS;
 }
 opal_call(OPAL_READ_NVRAM, opal_read_nvram, 3);
 
 static int64_t opal_write_nvram(uint64_t buffer, uint64_t size, uint64_t offset)
 {
+	void *buf_ptr;
+
 	if (!nvram_ready)
 		return OPAL_HARDWARE;
 
-	if (!opal_addr_valid((void *)buffer))
+	buf_ptr = opal_ptr_transform((void *)buffer);
+
+	if (!opal_addr_valid(buf_ptr))
 		return OPAL_PARAMETER;
 
 	if (offset >= nvram_size || (offset + size) > nvram_size)
 		return OPAL_PARAMETER;
-	memcpy(nvram_image + offset, (void *)buffer, size);
+	memcpy(nvram_image + offset, buf_ptr, size);
 	if (platform.nvram_write)
 		platform.nvram_write(offset, nvram_image + offset, size);
 

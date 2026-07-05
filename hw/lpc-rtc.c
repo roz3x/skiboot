@@ -147,6 +147,9 @@ static int64_t lpc_opal_rtc_read(__be32 *__ymd, __be64 *__hmsm)
 	uint32_t ymd;
 	uint64_t hmsm;
 
+	__ymd = opal_ptr_transform(__ymd);
+	__hmsm = opal_ptr_transform(__hmsm);
+
 	if (!__ymd || !__hmsm)
 		return OPAL_PARAMETER;
 

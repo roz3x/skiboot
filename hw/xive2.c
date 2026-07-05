@@ -3174,6 +3174,12 @@ static int64_t opal_xive_get_irq_info(uint32_t girq,
 	uint64_t mm_base;
 	uint64_t eoi_page = 0, trig_page = 0;
 
+	out_flags = opal_ptr_transform(out_flags);
+	out_eoi_page = opal_ptr_transform(out_eoi_page);
+	out_trig_page = opal_ptr_transform(out_trig_page);
+	out_esb_shift = opal_ptr_transform(out_esb_shift);
+	out_src_chip = opal_ptr_transform(out_src_chip);
+
 	if (xive_mode != XIVE_MODE_EXPL)
 		return OPAL_WRONG_STATE;
 	if (is == NULL || out_flags == NULL)
@@ -3220,6 +3226,10 @@ static int64_t opal_xive_get_irq_config(uint32_t girq,
 	uint32_t lirq;
 	uint8_t prio;
 
+	out_vp = opal_ptr_transform(out_vp);
+	out_prio = opal_ptr_transform(out_prio);
+	out_lirq = opal_ptr_transform(out_lirq);
+
 	if (xive_mode != XIVE_MODE_EXPL)
                return OPAL_WRONG_STATE;
 
@@ -3259,6 +3269,12 @@ static int64_t opal_xive_get_queue_info(uint64_t vp, uint32_t prio,
 	uint32_t blk, idx;
 	struct xive *x;
 	struct xive_end *end;
+
+	out_qpage = opal_ptr_transform(out_qpage);
+	out_qsize = opal_ptr_transform(out_qsize);
+	out_qeoi_page = opal_ptr_transform(out_qeoi_page);
+	out_escalate_irq = opal_ptr_transform(out_escalate_irq);
+	out_qflags = opal_ptr_transform(out_qflags);
 
 	if (xive_mode != XIVE_MODE_EXPL)
                return OPAL_WRONG_STATE;
@@ -3453,6 +3469,9 @@ static int64_t opal_xive_get_queue_state(uint64_t vp, uint32_t prio,
 	struct xive_end *end;
 	int64_t rc;
 
+	out_qindex = opal_ptr_transform(out_qindex);
+	out_qtoggle  = opal_ptr_transform(out_qtoggle);
+
 	if (xive_mode != XIVE_MODE_EXPL)
 		return OPAL_WRONG_STATE;
 
@@ -3554,6 +3573,11 @@ static int64_t opal_xive_get_vp_info(uint64_t vp_id,
 	struct xive_nvp *vp;
 	uint32_t blk, idx;
 	bool group;
+
+	out_flags = opal_ptr_transform(out_flags);
+	out_cam_value = opal_ptr_transform(out_cam_value);
+	out_report_cl_pair = opal_ptr_transform(out_report_cl_pair);
+	out_chip_id = opal_ptr_transform(out_chip_id);
 
 	if (!xive_decode_vp(vp_id, &blk, &idx, NULL, &group))
 		return OPAL_PARAMETER;
@@ -3832,6 +3856,8 @@ static int64_t opal_xive_get_vp_state(uint64_t vp_id, beint64_t *out_state)
 	uint32_t blk, idx;
 	int64_t rc;
 	bool group;
+
+	out_state = opal_ptr_transform(out_state);
 
 	if (!out_state || !xive_decode_vp(vp_id, &blk, &idx, NULL, &group))
 		return OPAL_PARAMETER;

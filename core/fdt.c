@@ -223,6 +223,7 @@ static int64_t opal_get_device_tree(uint32_t phandle,
 	int64_t totalsize;
 	int ret;
 
+	fdt = opal_ptr_transform(fdt);
 	if (!opal_addr_valid(fdt))
 		return OPAL_PARAMETER;
 

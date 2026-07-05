@@ -761,6 +761,11 @@ static int64_t opal_lpc_read(uint32_t chip_id, enum OpalLPCAddressType addr_type
 	int64_t rc;
 	uint32_t tmp;
 
+	data = opal_ptr_transform(data);
+
+	if (!opal_addr_valid(data))
+		return OPAL_PARAMETER;
+
 	chip = get_chip(chip_id);
 	if (!chip || !chip->lpc)
 		return OPAL_PARAMETER;
