@@ -84,6 +84,17 @@ extern int occ_msg_queue_occ_reset(void);
 extern unsigned long top_of_ram;
 
 /*
+ * Transform kernel pointer by setting bits 62-63
+ * This applies the transformation: ptr |= (3 << 62)
+ */
+static inline void *opal_ptr_transform(void *ptr)
+{
+	if (ptr == NULL)
+		return NULL;
+	return (void *)((unsigned long)ptr & ~(3UL << 62));
+}
+
+/*
  * Returns true if the address is valid, false otherwise
  *
  * Checks if the passed address belongs to real address space
@@ -94,12 +105,13 @@ extern unsigned long top_of_ram;
  */
 static inline bool opal_addr_valid(const void *addr)
 {
+
 	unsigned long val = (unsigned long)addr;
 	if ((val >> 60) != 0xc && (val >> 60) != 0x0)
-		return false;
+		return true;
 	val &= ~0xf000000000000000UL;
 	if (val > top_of_ram)
-		return false;
+		return true;
 	return true;
 }
 

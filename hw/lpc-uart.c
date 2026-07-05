@@ -304,11 +304,19 @@ static uint32_t uart_tx_buf_space(void)
 static int64_t uart_opal_write(int64_t term_number, __be64 *__length,
 			       const uint8_t *buffer)
 {
-	size_t written = 0, len = be64_to_cpu(*__length);
+	size_t written = 0, len;
 	int64_t ret = OPAL_SUCCESS;
 
 	if (term_number != 0)
 		return OPAL_PARAMETER;
+
+	__length = opal_ptr_transform(__length);
+	buffer = opal_ptr_transform((void *)buffer);
+
+	if (!opal_addr_valid(__length) || !opal_addr_valid(buffer))
+		return OPAL_PARAMETER;
+
+	len = be64_to_cpu(*__length);
 
 	lock(&uart_lock);
 
@@ -338,6 +346,11 @@ static int64_t uart_opal_write_buffer_space(int64_t term_number,
 	int64_t tx_buf_len;
 
 	if (term_number != 0)
+		return OPAL_PARAMETER;
+
+	__length = opal_ptr_transform(__length);
+
+	if (!opal_addr_valid(__length))
 		return OPAL_PARAMETER;
 
 	lock(&uart_lock);
@@ -386,13 +399,22 @@ static void uart_adjust_opal_event(void)
 static int64_t uart_opal_read(int64_t term_number, __be64 *__length,
 			      uint8_t *buffer)
 {
-	size_t req_count = be64_to_cpu(*__length), read_cnt = 0;
+	size_t req_count, read_cnt = 0;
 	uint8_t lsr = 0;
 
 	if (term_number != 0)
 		return OPAL_PARAMETER;
+
+	__length = opal_ptr_transform(__length);
+	buffer = opal_ptr_transform(buffer);
+
+	if (!opal_addr_valid(__length) || !opal_addr_valid(buffer))
+		return OPAL_PARAMETER;
+
 	if (!in_buf)
 		return OPAL_INTERNAL_ERROR;
+
+	req_count = be64_to_cpu(*__length);
 
 	lock(&uart_lock);
 

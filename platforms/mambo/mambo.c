@@ -183,6 +183,8 @@ static int64_t mambo_rtc_read(__be32 *ymd, __be64 *hmsm)
 	uint32_t __ymd;
 	uint64_t __hmsm;
 
+	ymd = opal_ptr_transform(ymd);
+	hmsm = opal_ptr_transform(hmsm);
 	if (!ymd || !hmsm)
 		return OPAL_PARAMETER;
 

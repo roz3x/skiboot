@@ -618,6 +618,8 @@ void opal_run_pollers(void)
 static int64_t opal_poll_events(__be64 *outstanding_event_mask)
 {
 
+	outstanding_event_mask = opal_ptr_transform(outstanding_event_mask);
+
 	if (!opal_addr_valid(outstanding_event_mask))
 		return OPAL_PARAMETER;
 

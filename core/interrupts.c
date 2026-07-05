@@ -489,6 +489,8 @@ static int64_t opal_handle_interrupt(uint32_t isn, __be64 *outstanding_event_mas
 	struct irq_source *is = irq_find_source(isn);
 	int64_t rc = OPAL_SUCCESS;
 
+	outstanding_event_mask = opal_ptr_transform(outstanding_event_mask);
+
 	if (!opal_addr_valid(outstanding_event_mask))
 		return OPAL_PARAMETER;
 

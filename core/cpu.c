@@ -1470,6 +1470,8 @@ static int64_t opal_query_cpu_status(uint64_t server_no, uint8_t *thread_status)
 {
 	struct cpu_thread *cpu;
 
+	thread_status = opal_ptr_transform(thread_status);
+
 	if (!opal_addr_valid(thread_status))
 		return OPAL_PARAMETER;
 
@@ -1536,6 +1538,7 @@ static int64_t cpu_change_all_hid0(struct hid0_change_req *req)
 	struct cpu_thread *cpu;
 	struct cpu_job **jobs;
 
+	req = opal_ptr_transform(req);
 	jobs = zalloc(sizeof(struct cpu_job *) * (cpu_max_pir + 1));
 	assert(jobs);
 

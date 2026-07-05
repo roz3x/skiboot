@@ -21,14 +21,17 @@ static int64_t opal_pci_config_##op(uint64_t phb_id,			\
 {									\
 	struct phb *phb = pci_get_phb(phb_id);				\
 	int64_t rc;							\
+	type transformed_data;						\
 									\
-	if (!opal_addr_valid((void *)data))				\
+	transformed_data = (type)opal_ptr_transform((void *)data);	\
+									\
+	if (!opal_addr_valid((void *)transformed_data))			\
 		return OPAL_PARAMETER;					\
 									\
 	if (!phb)							\
 		return OPAL_PARAMETER;					\
 	phb_lock(phb);							\
-	rc = phb->ops->cfg_##cb(phb, bus_dev_func, offset, data);	\
+	rc = phb->ops->cfg_##cb(phb, bus_dev_func, offset, transformed_data); \
 	phb_unlock(phb);						\
 									\
 	return rc;							\
@@ -65,9 +68,12 @@ static int64_t opal_pci_config_read_half_word_be(uint64_t phb_id,
 {
 	uint16_t data;
 	int64_t rc;
+	__be16 *transformed_data;
+
+	transformed_data = opal_ptr_transform(__data);
 
 	rc = opal_pci_config_read_half_word(phb_id, bus_dev_func, offset, &data);
-	*__data = cpu_to_be16(data);
+	*transformed_data = cpu_to_be16(data);
 
 	return rc;
 }
@@ -79,9 +85,12 @@ static int64_t opal_pci_config_read_word_be(uint64_t phb_id,
 {
 	uint32_t data;
 	int64_t rc;
+	__be32 *transformed_data;
+
+	transformed_data = opal_ptr_transform(__data);
 
 	rc = opal_pci_config_read_word(phb_id, bus_dev_func, offset, &data);
-	*__data = cpu_to_be32(data);
+	*transformed_data = cpu_to_be32(data);
 
 	return rc;
 }
@@ -122,6 +131,10 @@ static int64_t opal_pci_eeh_freeze_status(uint64_t phb_id, uint64_t pe_number,
 	struct phb *phb = pci_get_phb(phb_id);
 	uint16_t pci_error_type;
 	int64_t rc;
+
+	freeze_state = opal_ptr_transform(freeze_state);
+	__pci_error_type = opal_ptr_transform(__pci_error_type);
+	__phb_status = opal_ptr_transform(__phb_status);
 
 	if (!opal_addr_valid(freeze_state) || !opal_addr_valid(__pci_error_type)
 		|| !opal_addr_valid(__phb_status))
@@ -373,6 +386,9 @@ static int64_t opal_get_msi_32(uint64_t phb_id, uint32_t mve_number,
 	uint32_t message_data;
 	int64_t rc;
 
+	__msi_address = opal_ptr_transform(__msi_address);
+	__message_data = opal_ptr_transform(__message_data);
+
 	if (!opal_addr_valid(__msi_address) || !opal_addr_valid(__message_data))
 		return OPAL_PARAMETER;
 
@@ -400,6 +416,9 @@ static int64_t opal_get_msi_64(uint64_t phb_id, uint32_t mve_number,
 	uint64_t msi_address;
 	uint32_t message_data;
 	int64_t rc;
+
+	__msi_address = opal_ptr_transform(__msi_address);
+	__message_data = opal_ptr_transform(__message_data);
 
 	if (!opal_addr_valid(__msi_address) || !opal_addr_valid(__message_data))
 		return OPAL_PARAMETER;
@@ -492,7 +511,9 @@ static int64_t opal_phb_get_option(uint64_t phb_id, uint64_t opt,
 	struct phb *phb = pci_get_phb(phb_id);
 	int64_t rc;
 
-	if (!phb || !setting)
+	setting = opal_ptr_transform(setting);
+
+	if (!phb || !opal_addr_valid(setting))
 		return OPAL_PARAMETER;
 
 	if (!phb->ops->get_option)
@@ -653,6 +674,8 @@ static int64_t opal_pci_get_presence_state(uint64_t id, uint64_t data)
 	uint8_t *presence = (uint8_t *)data;
 	int64_t rc;
 
+	presence = opal_ptr_transform(presence);
+
 	if (!opal_addr_valid(presence))
 		return OPAL_PARAMETER;
 
@@ -675,6 +698,8 @@ static int64_t opal_pci_get_power_state(uint64_t id, uint64_t data)
 	struct phb *phb = slot ? slot->phb : NULL;
 	uint8_t *power_state = (uint8_t *)data;
 	int64_t rc;
+
+	power_state = opal_ptr_transform(power_state);
 
 	if (!opal_addr_valid(power_state))
 		return OPAL_PARAMETER;
@@ -877,6 +902,8 @@ static int64_t opal_pci_set_power_state(uint64_t async_token,
 	if (!slot || !phb)
 		return OPAL_PARAMETER;
 
+	state = opal_ptr_transform(state);
+
 	if (!opal_addr_valid(state))
 		return OPAL_PARAMETER;
 
@@ -958,6 +985,8 @@ static int64_t opal_pci_get_phb_diag_data2(uint64_t phb_id,
 	struct phb *phb = pci_get_phb(phb_id);
 	int64_t rc;
 
+	diag_buffer = opal_ptr_transform(diag_buffer);
+
 	if (!opal_addr_valid(diag_buffer))
 		return OPAL_PARAMETER;
 
@@ -981,6 +1010,10 @@ static int64_t opal_pci_next_error(uint64_t phb_id, __be64 *__first_frozen_pe,
 	uint16_t pci_error_type;
 	uint16_t severity;
 	int64_t rc;
+
+	__first_frozen_pe = opal_ptr_transform(__first_frozen_pe);
+	__pci_error_type = opal_ptr_transform(__pci_error_type);
+	__severity = opal_ptr_transform(__severity);
 
 	if (!opal_addr_valid(__first_frozen_pe) ||
 		!opal_addr_valid(__pci_error_type) || !opal_addr_valid(__severity))
@@ -1065,6 +1098,8 @@ static int64_t opal_pci_get_pbcq_tunnel_bar(uint64_t phb_id, __be64 *__addr)
 {
 	struct phb *phb = pci_get_phb(phb_id);
 	uint64_t addr;
+
+	__addr = opal_ptr_transform(__addr);
 
 	if (!opal_addr_valid(__addr))
 		return OPAL_PARAMETER;
