@@ -1066,6 +1066,19 @@ static void probe_lpar_per_core(void)
 }
 
 
+uint64_t hrmor_offset;
+uint64_t hrmor_size;
+
+void hrmor_init(void) {
+	struct dt_node *hrmor_node;
+
+	hrmor_node = dt_find_by_name(dt_root, "hrmor");
+	if (hrmor_node) {
+		hrmor_offset = dt_prop_get_u64(hrmor_node, "offset");
+		hrmor_size = dt_prop_get_u64(hrmor_node, "size");
+	}
+}
+
 /* Called from head.S, thus no prototype. */
 void __noreturn __nomcount  main_cpu_entry(const void *fdt);
 
@@ -1255,6 +1268,9 @@ void __noreturn __nomcount main_cpu_entry(const void *fdt)
 
 	/* Add the /opal node to the device-tree */
 	add_opal_node();
+
+	/* Get hrmor values from device-tree */
+	hrmor_init();
 
 	/*
 	 * We probe the platform now. This means the platform probe gets

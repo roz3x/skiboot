@@ -335,6 +335,11 @@ extern int fake_nvram_info(uint32_t *total_size);
 extern int fake_nvram_start_read(void *dst, uint32_t src, uint32_t len);
 extern int fake_nvram_write(uint32_t offset, void *src, uint32_t size);
 
+/* HRMOR */
+extern void hrmor_init(void);
+extern uint64_t hrmor_offset;
+extern uint64_t hrmor_size;
+
 /*
  * A bunch of hardware needs to be probed, sometimes in a particular order.
  * Very simple dependency graph, with a even simpler way to resolve it.
