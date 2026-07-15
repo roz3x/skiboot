@@ -24,6 +24,11 @@
 #include <p10_stop_api.H>
 
 
+static inline uint64_t xive_ram_to_hw(void *addr)
+{
+	return ((uint64_t)addr) + hrmor_offset;
+}
+
 /* Verbose debug */
 #undef XIVE_VERBOSE_DEBUG
 
@@ -825,7 +830,7 @@ static uint32_t xive_alloc_end_set(struct xive *x, bool alloc_indirect)
 		}
 		memset(page, 0, PAGE_SIZE);
 		x->end_ind_base[ind_idx] = cpu_to_be64(vsd_flags |
-			(((uint64_t)page) & VSD_ADDRESS_MASK));
+			(xive_ram_to_hw(page) & VSD_ADDRESS_MASK));
 		/* Any cache scrub needed ? */
 	}
 
@@ -869,7 +874,7 @@ static bool xive_provision_vp_ind(struct xive *x, uint32_t vp_idx, uint32_t orde
 
 		/* Install the page */
 		memset(page, 0, PAGE_SIZE);
-		vsd = ((uint64_t)page) & VSD_ADDRESS_MASK;
+		vsd = xive_ram_to_hw(page) & VSD_ADDRESS_MASK;
 		vsd |= SETFIELD(VSD_TSIZE, 0ull, 4);
 		vsd |= SETFIELD(VSD_MODE, 0ull, VSD_MODE_EXCLUSIVE);
 		x->vp_ind_base[i] = cpu_to_be64(vsd);
@@ -1297,26 +1302,26 @@ static bool xive_set_local_tables(struct xive *x)
 
 	/* ESB: direct mode */
 	if (!xive_set_vsd(x, VST_ESB, x->block_id, base |
-			  (((uint64_t)x->sbe_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->sbe_base) & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(XIVE_ESB_SIZE) - 12)))
 		return false;
 
 	/* EAS: direct mode */
 	if (!xive_set_vsd(x, VST_EAS, x->block_id, base |
-			  (((uint64_t)x->eat_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->eat_base) & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(XIVE_EAT_SIZE) - 12)))
 		return false;
 
 	/* END: indirect mode with 64K subpages */
 	if (!xive_set_vsd(x, VST_END, x->block_id, base |
-			  (((uint64_t)x->end_ind_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->end_ind_base) & VSD_ADDRESS_MASK) |
 			  VSD_INDIRECT | SETFIELD(VSD_TSIZE, 0ull,
 						  ilog2(x->end_ind_size) - 12)))
 		return false;
 
 	/* NVP: indirect mode with 64K subpages */
 	if (!xive_set_vsd(x, VST_NVP, x->block_id, base |
-			  (((uint64_t)x->vp_ind_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->vp_ind_base) & VSD_ADDRESS_MASK) |
 			  VSD_INDIRECT | SETFIELD(VSD_TSIZE, 0ull,
 						  ilog2(x->vp_ind_size) - 12)))
 		return false;
@@ -1326,12 +1331,12 @@ static bool xive_set_local_tables(struct xive *x)
 
 	/* INT and SYNC: indexed with the Topology# */
 	if (!xive_set_vsd(x, VST_IC, x->chip_id, base |
-			  (((uint64_t)x->ic_base) & VSD_ADDRESS_MASK) |
+			  ((uint64_t)x->ic_base & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(x->ic_size) - 12)))
 		return false;
 
 	if (!xive_set_vsd(x, VST_SYNC, x->chip_id, base |
-			  (((uint64_t)x->sync_inject) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->sync_inject) & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(x->sync_inject_size) - 12)))
 		return false;
 
@@ -1341,7 +1346,8 @@ static bool xive_set_local_tables(struct xive *x)
 	 * 0:IPI, 1:HWD, 2:NxC, 3:INT, 4:OS-Queue, 5:Pool-Queue, 6:Hard-Queue
 	 */
 	for (i = 0; i < VC_QUEUE_COUNT; i++) {
-		u64 addr = ((uint64_t)x->q_ovf) + i * PAGE_SIZE;
+
+		u64 addr = xive_ram_to_hw(x->q_ovf) + i * PAGE_SIZE;
 		u64 cfg, sreg, sregx;
 
 		if (!xive_set_vsd(x, VST_ERQ, i, base |
@@ -1883,7 +1889,7 @@ static bool xive_prealloc_tables(struct xive *x)
 		}
 		xive_dbg(x, "VP%d at %p size 0x%x\n", i, page, PAGE_SIZE);
 		memset(page, 0, PAGE_SIZE);
-		vsd = ((uint64_t)page) & VSD_ADDRESS_MASK;
+		vsd = xive_ram_to_hw(page) & VSD_ADDRESS_MASK;
 
 		vsd |= SETFIELD(VSD_TSIZE, 0ull, 4);
 		vsd |= SETFIELD(VSD_MODE, 0ull, VSD_MODE_EXCLUSIVE);
@@ -3332,8 +3338,8 @@ static int64_t opal_xive_get_queue_info(uint64_t vp, uint32_t prio,
 			*out_qsize = 0;
 	}
 	if (out_qeoi_page) {
-		*out_qeoi_page = cpu_to_be64(
-			(uint64_t)x->end_base + idx * XIVE_ESB_PAGE_SIZE);
+		uint64_t qeoi = (uint64_t)x->end_base + idx * XIVE_ESB_PAGE_SIZE;
+		*out_qeoi_page = cpu_to_be64(qeoi);
 	}
 	if (out_qflags) {
 		*out_qflags = 0;
@@ -3405,10 +3411,13 @@ static int64_t opal_xive_set_queue_info(uint64_t vp, uint32_t prio,
 		case 16:
 		case 21:
 		case 24:
-			end.w3 = cpu_to_be32(qpage & END_W3_EQ_ADDR_LO);
-			end.w2 = cpu_to_be32((qpage >> 32) & END_W2_EQ_ADDR_HI);
-			end.w3 = xive_set_field32(END_W3_QSIZE, end.w3, qsize - 12);
-			end.w0 = xive_set_field32(END_W0_ENQUEUE, end.w0, 1);
+			{
+				uint64_t qpage_hw = qpage + hrmor_offset;
+				end.w3 = cpu_to_be32(qpage_hw & END_W3_EQ_ADDR_LO);
+				end.w2 = cpu_to_be32((qpage_hw >> 32) & END_W2_EQ_ADDR_HI);
+				end.w3 = xive_set_field32(END_W3_QSIZE, end.w3, qsize - 12);
+				end.w0 = xive_set_field32(END_W0_ENQUEUE, end.w0, 1);
+			}
 			break;
 		case 0:
 			end.w2 = end.w3 = 0;
@@ -3770,6 +3779,7 @@ static int64_t opal_xive_set_vp_info(uint64_t vp_id,
 	bool group;
 	int64_t rc;
 
+	report_cl_pair |= hrmor_offset;
 	if (!xive_decode_vp(vp_id, &blk, &idx, NULL, &group))
 		return OPAL_PARAMETER;
 	/* We don't do groups yet */
