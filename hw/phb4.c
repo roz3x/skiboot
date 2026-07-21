@@ -1499,6 +1499,8 @@ static int64_t phb4_map_pe_dma_window(struct phb *phb,
 	 * Note: On DD2.0 this is the normal mode of operation.
 	 */
 
+	tce_table_addr |= hrmor_offset;
+
 	/*
 	 * Sanity check. We currently only support "2 window per PE" mode
 	 * ie, only bit 59 of the PCI address is used to select the window
@@ -5187,18 +5189,18 @@ static void phb4_init_ioda3(struct phb4 *p)
 		 SETFIELD(PHB_LSI_SRC_ID, 0ull, (p->num_irqs - 1) >> 3));
 
 	/* Init_20 - RTT BAR */
-	out_be64(p->regs + PHB_RTT_BAR, (u64) p->tbl_rtt | PHB_RTT_BAR_ENABLE);
+	out_be64(p->regs + PHB_RTT_BAR, (u64) p->tbl_rtt | hrmor_offset | PHB_RTT_BAR_ENABLE);
 
 	/* Init_21 - PELT-V BAR */
 	out_be64(p->regs + PHB_PELTV_BAR,
-		 (u64) p->tbl_peltv | PHB_PELTV_BAR_ENABLE);
+		 (u64) p->tbl_peltv  | hrmor_offset | PHB_PELTV_BAR_ENABLE);
 
 	/* Init_22 - Setup M32 starting address */
 	out_be64(p->regs + PHB_M32_START_ADDR, M32_PCI_START);
 
 	/* Init_23 - Setup PEST BAR */
 	out_be64(p->regs + PHB_PEST_BAR,
-		 (u64)p->tbl_pest | PHB_PEST_BAR_ENABLE);
+		 (u64)p->tbl_pest | hrmor_offset | PHB_PEST_BAR_ENABLE);
 
 	/* Init_24 - CRW Base Address Reg */
 	/* See enable_capi_mode() */
