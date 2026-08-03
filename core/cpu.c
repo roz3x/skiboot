@@ -599,9 +599,16 @@ static void reconfigure_idle_end(void)
 	unlock(&idle_lock);
 }
 
+static void opal_start_thread_job(void *data);
+
+static volatile uint64_t hrmor_hook;
+static volatile uint64_t hrmor_start_kernel_address;
+
 void cpu_idle_job(void)
 {
 	struct cpu_thread *cpu = this_cpu();
+
+	volatile uint64_t start_kernel;
 
 	do {
 		enter_idle();
@@ -611,6 +618,21 @@ void cpu_idle_job(void)
 		} else {
 			smt_lowest();
 			for (;;) {
+				if (hrmor_hook) {
+
+					/* spin while we have a value for start_kernel */
+					while (hrmor_start_kernel_address == 0) {}
+
+					start_kernel = hrmor_start_kernel_address;
+					mtspr(SPR_HRMOR, hrmor_hook);
+					asm volatile("sync");
+
+					/* we take the value of start_kernel
+					 * and directly boot kernel from here.
+					 */
+					opal_start_thread_job((void*) start_kernel);
+
+				}
 				if (cpu_check_jobs(cpu))
 					break;
 				if (reconfigure_idle)
@@ -1431,7 +1453,9 @@ static int64_t opal_start_cpu_thread(uint64_t server_no, uint64_t start_address)
 {
 	struct cpu_thread *cpu;
 	struct cpu_job *job;
-
+	uint64_t hrmor_addr = (uint64_t)&hrmor_hook;
+	uint64_t hrmor_start_kernel_addr = (uint64_t)&hrmor_start_kernel_address;
+	
 	if (!opal_addr_valid((void *)start_address))
 		return OPAL_PARAMETER;
 
@@ -1462,6 +1486,17 @@ static int64_t opal_start_cpu_thread(uint64_t server_no, uint64_t start_address)
 		prerror("OPAL: Failed to create CPU start job !\n");
 		return OPAL_INTERNAL_ERROR;
 	}
+	/* Access lower skiboot's local variable directly */
+
+	*(uint64_t*)hrmor_start_kernel_addr = start_address;
+	hrmor_start_kernel_addr |= (1ull << 63);
+	*(uint64_t*)hrmor_start_kernel_addr = start_address;
+
+	hrmor_addr |= (1ull << 63);
+	*(uint64_t*)hrmor_addr = mfspr(SPR_HRMOR);
+
+	asm volatile("sync");
+
 	return OPAL_SUCCESS;
 }
 opal_call(OPAL_START_CPU, opal_start_cpu_thread, 2);
