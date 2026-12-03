@@ -26,6 +26,16 @@
  */
 #define EQ_ALWAYS_NOTIFY
 
+/*
+ * Addresses programmed into XIVE hardware are not translated by HRMOR, so the
+ * HRMOR offset must be added by hand. Reading such a value back and using it
+ * as an EA is fine: (HRMOR + ea) | HRMOR == HRMOR + ea.
+ */
+static inline uint64_t xive_ram_to_hw(const void *addr)
+{
+	return (uint64_t)addr + hrmor_offset;
+}
+
 /* Verbose debug */
 #undef XIVE_VERBOSE_DEBUG
 
@@ -830,8 +840,8 @@ static void xive_init_emu_eq(uint32_t vp_blk, uint32_t vp_idx,
 	memset(eq, 0, sizeof(struct xive_eq));
 
 	eq->w1 = xive_set_field32(EQ_W1_GENERATION, 0, 1);
-	eq->w3 = cpu_to_be32(((uint64_t)backing_page) & EQ_W3_OP_DESC_LO);
-	eq->w2 = cpu_to_be32((((uint64_t)backing_page) >> 32) & EQ_W2_OP_DESC_HI);
+	eq->w3 = cpu_to_be32(xive_ram_to_hw(backing_page) & EQ_W3_OP_DESC_LO);
+	eq->w2 = cpu_to_be32((xive_ram_to_hw(backing_page) >> 32) & EQ_W2_OP_DESC_HI);
 	eq->w6 = xive_set_field32(EQ_W6_NVT_BLOCK, 0, vp_blk) |
 		 xive_set_field32(EQ_W6_NVT_INDEX, 0, vp_idx);
 	eq->w7 = xive_set_field32(EQ_W7_F0_PRIORITY, 0, prio);
@@ -925,7 +935,7 @@ static uint32_t xive_alloc_eq_set(struct xive *x, bool alloc_indirect)
 		}
 		memset(page, 0, PAGE_SIZE);
 		x->eq_ind_base[ind_idx] = cpu_to_be64(vsd_flags |
-			(((uint64_t)page) & VSD_ADDRESS_MASK));
+			(xive_ram_to_hw(page) & VSD_ADDRESS_MASK));
 		/* Any cache scrub needed ? */
 	}
 
@@ -968,7 +978,7 @@ static bool xive_provision_vp_ind(struct xive *x, uint32_t vp_idx, uint32_t orde
 
 		/* Install the page */
 		memset(page, 0, PAGE_SIZE);
-		vsd = ((uint64_t)page) & VSD_ADDRESS_MASK;
+		vsd = xive_ram_to_hw(page) & VSD_ADDRESS_MASK;
 		vsd |= SETFIELD(VSD_TSIZE, 0ull, 4);
 		vsd |= SETFIELD(VSD_MODE, 0ull, VSD_MODE_EXCLUSIVE);
 		x->vp_ind_base[i] = cpu_to_be64(vsd);
@@ -1385,31 +1395,31 @@ static bool xive_set_local_tables(struct xive *x)
 
 	/* Set IVT as direct mode */
 	if (!xive_set_vsd(x, VST_TSEL_IVT, x->block_id, base |
-			  (((uint64_t)x->ivt_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->ivt_base) & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(IVT_SIZE) - 12)))
 		return false;
 
 	/* Set SBE as direct mode */
 	if (!xive_set_vsd(x, VST_TSEL_SBE, x->block_id, base |
-			  (((uint64_t)x->sbe_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->sbe_base) & VSD_ADDRESS_MASK) |
 			  SETFIELD(VSD_TSIZE, 0ull, ilog2(SBE_SIZE) - 12)))
 		return false;
 
 	/* Set EQDT as indirect mode with 64K subpages */
 	if (!xive_set_vsd(x, VST_TSEL_EQDT, x->block_id, base |
-			  (((uint64_t)x->eq_ind_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->eq_ind_base) & VSD_ADDRESS_MASK) |
 			  VSD_INDIRECT | SETFIELD(VSD_TSIZE, 0ull, 4)))
 		return false;
 
 	/* Set VPDT as indirect mode with 64K subpages */
 	if (!xive_set_vsd(x, VST_TSEL_VPDT, x->block_id, base |
-			  (((uint64_t)x->vp_ind_base) & VSD_ADDRESS_MASK) |
+			  (xive_ram_to_hw(x->vp_ind_base) & VSD_ADDRESS_MASK) |
 			  VSD_INDIRECT | SETFIELD(VSD_TSIZE, 0ull, 4)))
 		return false;
 
 	/* Setup queue overflows */
 	for (i = 0; i < VC_QUEUE_OVF_COUNT; i++) {
-		u64 addr = ((uint64_t)x->q_ovf) + i * PAGE_SIZE;
+		u64 addr = xive_ram_to_hw(x->q_ovf) + i * PAGE_SIZE;
 		u64 cfg, sreg, sregx;
 
 		if (!xive_set_vsd(x, VST_TSEL_IRQ, i, base |
@@ -1725,7 +1735,7 @@ static bool xive_prealloc_tables(struct xive *x)
 		}
 		xive_dbg(x, "VP%d at %p size 0x%x\n", i, page, PAGE_SIZE);
 		memset(page, 0, PAGE_SIZE);
-		vsd = ((uint64_t)page) & VSD_ADDRESS_MASK;
+		vsd = xive_ram_to_hw(page) & VSD_ADDRESS_MASK;
 
 		vsd |= SETFIELD(VSD_TSIZE, 0ull, 4);
 		vsd |= SETFIELD(VSD_MODE, 0ull, VSD_MODE_EXCLUSIVE);
@@ -3961,8 +3971,8 @@ static int64_t opal_xive_set_queue_info(uint64_t vp, uint32_t prio,
 		case 16:
 		case 21:
 		case 24:
-			eq.w3 = cpu_to_be32(((uint64_t)qpage) & EQ_W3_OP_DESC_LO);
-			eq.w2 = cpu_to_be32((((uint64_t)qpage) >> 32) & EQ_W2_OP_DESC_HI);
+			eq.w3 = cpu_to_be32((qpage + hrmor_offset) & EQ_W3_OP_DESC_LO);
+			eq.w2 = cpu_to_be32(((qpage + hrmor_offset) >> 32) & EQ_W2_OP_DESC_HI);
 			eq.w0 = xive_set_field32(EQ_W0_ENQUEUE, eq.w0, 1);
 			eq.w0 = xive_set_field32(EQ_W0_QSIZE, eq.w0, qsize - 12);
 			break;
