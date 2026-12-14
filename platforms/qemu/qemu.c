@@ -84,7 +84,11 @@ static bool qemu_probe_powernv11(void)
 static void qemu_init(void)
 {
 	if (!bt_device_present) {
-		set_opal_console(&uart_opal_con);
+		/* No UART provided (e.g. dual-kernel partition B): keep the
+		 * default dummy OPAL console, backed by the memory console.
+		 */
+		if (uart_enabled())
+			set_opal_console(&uart_opal_con);
 	} else {
 #ifdef CONFIG_PLDM
 		/* need to be checked according platform: P10, P11 ... */
